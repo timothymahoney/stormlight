@@ -76,6 +76,19 @@ storage: filesystem
 secrets:
   haSharedSecret: ""
   htpasswd: ""
+
+# Build <fullname>-secret (haSharedSecret, and htpasswd when htpasswd is true) with External Secrets
+# from one item in the given store. The chart's own secret.yaml was removed; this is what creates it.
+externalSecret:
+  enabled: true
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  # 1Password item title; fields "haSharedSecret" and (if htpasswd is true) "htpasswd"
+  item: docker-registry-secret
+  # Require a login (REGISTRY_AUTH=htpasswd) using the item's htpasswd field (bcrypt entries, htpasswd -nB <user>)
+  htpasswd: false
+  refreshInterval: 1h
 # Secrets for Azure
 #   azure:
 #     accountName: ""

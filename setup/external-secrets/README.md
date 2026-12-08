@@ -85,4 +85,5 @@ spec:
 |---|---|---|
 | `cert-manager/cloudflare-api-token`, `cloudflare-ddns/cloudflare-api-token` | `cloudflare-api-token` | `token` (Cloudflare API token: Zone → DNS → Edit + Zone → Zone → Read on `mahoney.ltd`) |
 | `argocd/argocd-secret` | `argocd-secret` | `admin.password` (bcrypt hash), `admin.passwordMtime`, `server.secretKey` (see `setup/argocd/README.md`) |
+| `support-docker-registry/docker-registry-secret` | `docker-registry-secret` | `haSharedSecret` (random string, `openssl rand -hex 32`), `htpasswd` (registry logins, bcrypt: `htpasswd -nB <user>`, one per line) |
 | `grafana/grafana-mysql-database` | `grafana-mysql-database` | `GF_DATABASE_TYPE`, `GF_DATABASE_HOST`, `GF_DATABASE_NAME`, `GF_DATABASE_USER`, `GF_DATABASE_PASSWORD` (become env vars) |

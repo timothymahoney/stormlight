@@ -32,6 +32,10 @@ spec:
           enabled: true
           size: 250Gi
           storageClass: 'truthwatcher'
+        # docker-registry-secret comes from 1Password item "docker-registry-secret"
+        # (fields haSharedSecret, htpasswd); pushes and pulls need a login
+        externalSecret:
+          htpasswd: true
         proxy:
           enabled: false
           remoteurl: https://registry-1.docker.io
