@@ -1,0 +1,18 @@
+# Redirects every HTTP request on the Gateway's "web" listener to HTTPS.
+# Replaces the per-Ingress redirect-https middleware for HTTPRoutes.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+  namespace: kube-system
+spec:
+  parentRefs:
+    - name: traefik-gateway
+      namespace: kube-system
+      sectionName: web
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

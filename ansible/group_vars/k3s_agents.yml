@@ -1,0 +1,2 @@
+# Extra packages for the workload nodes (NUCs) only
+agent_packages: []

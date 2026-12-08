@@ -36,11 +36,12 @@ server:
     limits:
       cpu: 500m
       memory: 256Mi
-  ingress:
+  # Served through the Traefik Gateway (setup/traefik); TLS comes from the *.mahoney.ltd wildcard there
+  httproute:
     enabled: true
-    ingressClassName: traefik
-    annotations:
-      cert-manager.io/cluster-issuer: letsencrypt-prod
-      traefik.ingress.kubernetes.io/router.middlewares: default-redirect-https@kubernetescrd
-    # Uses the argocd-server-tls secret, issued by cert-manager
-    tls: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: kube-system
+        sectionName: websecure
+    hostnames:
+      - argocd.mahoney.ltd

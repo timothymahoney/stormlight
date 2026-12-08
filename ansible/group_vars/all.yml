@@ -1,0 +1,6 @@
+# Packages installed on every cluster node
+common_packages:
+  - nfs-common        # NFS client for the truthwatcher StorageClass (csi-driver-nfs)
+  - curl
+  - ca-certificates
+  - jq

@@ -1,0 +1,30 @@
+# Overrides for the Traefik chart bundled with k3s: turns on the Gateway API provider and
+# creates the GatewayClass "traefik" and the Gateway "kube-system/traefik-gateway".
+# Apply with kubectl, or copy to /var/lib/rancher/k3s/server/manifests/ on bondsmith.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    providers:
+      kubernetesGateway:
+        enabled: true
+    gateway:
+      listeners:
+        web:
+          port: 8000
+          protocol: HTTP
+          namespacePolicy:
+            from: All
+        websecure:
+          port: 8443
+          protocol: HTTPS
+          hostname: "*.mahoney.ltd"
+          namespacePolicy:
+            from: All
+          mode: Terminate
+          certificateRefs:
+            # Issued by setup/cert-manager/wildcard-certificate.yaml
+            - name: wildcard-mahoney-ltd-tls

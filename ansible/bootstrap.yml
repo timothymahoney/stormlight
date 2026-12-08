@@ -1,0 +1,233 @@
+# Bootstraps the cluster from setup/ (everything that isn't managed by Argo CD).
+#
+#   cd ansible
+#   OP_SERVICE_ACCOUNT_TOKEN='ops_...' ansible-playbook bootstrap.yml
+#
+# Stages run in order and can be selected with tags:
+#   traefik, cert-manager, onepassword, argocd, gateway-cert, cloudflare-ddns
+# Runs on this machine against the cluster in ~/.kube/config (context "stormlight").
+- name: Bootstrap stormlight cluster
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - vars/bootstrap.yml
+  environment:
+    K8S_AUTH_KUBECONFIG: "{{ kubeconfig }}"
+    K8S_AUTH_CONTEXT: "{{ kube_context }}"
+
+  tasks:
+    # ---------------------------------------------------------------- traefik
+    - name: Traefik
+      tags: [traefik]
+      block:
+        - name: Enable Traefik's Gateway API provider (HelmChartConfig)
+          kubernetes.core.k8s:
+            src: "{{ setup_dir }}/traefik/helmchartconfig.yaml"
+            state: present
+
+        - name: Wait for k3s to create the Gateway
+          kubernetes.core.k8s_info:
+            api_version: gateway.networking.k8s.io/v1
+            kind: Gateway
+            name: traefik-gateway
+            namespace: kube-system
+          register: gateway
+          until: gateway.resources | length > 0
+          retries: 30
+          delay: 10
+          when: not ansible_check_mode
+
+        - name: HTTP to HTTPS redirect route
+          kubernetes.core.k8s:
+            src: "{{ setup_dir }}/traefik/https-redirect-httproute.yaml"
+            state: present
+
+    # ----------------------------------------------------------- cert-manager
+    - name: cert-manager
+      tags: [cert-manager]
+      block:
+        - name: Install cert-manager
+          kubernetes.core.helm:
+            name: cert-manager
+            chart_ref: cert-manager
+            chart_repo_url: https://charts.jetstack.io
+            chart_version: "{{ cert_manager_chart_version }}"
+            release_namespace: cert-manager
+            create_namespace: true
+            values_files:
+              - "{{ setup_dir }}/cert-manager/values.yaml"
+            wait: true
+            wait_timeout: 10m
+
+        - name: Let's Encrypt HTTP-01 issuer and Traefik redirect middleware
+          kubernetes.core.k8s:
+            src: "{{ setup_dir }}/cert-manager/{{ item }}"
+            state: present
+          loop:
+            - cluster-issuer.yaml
+            - traefik-https-redirect-middleware.yaml
+          # The CRDs don't exist yet during a --check run on a fresh cluster
+          ignore_errors: "{{ ansible_check_mode }}"
+
+    # ------------------------------------------------------------ onepassword
+    - name: 1Password service account token
+      tags: [onepassword]
+      block:
+        - name: Look for an existing token secret
+          kubernetes.core.k8s_info:
+            kind: Secret
+            name: onepassword-service-account
+            namespace: external-secrets
+          register: op_secret
+
+        - name: Require a token when the secret doesn't exist yet
+          ansible.builtin.assert:
+            that: onepassword_service_account_token | length > 0
+            fail_msg: >-
+              external-secrets/onepassword-service-account doesn't exist. Re-run with
+              OP_SERVICE_ACCOUNT_TOKEN='ops_...' set.
+          when: op_secret.resources | length == 0
+
+        - name: external-secrets namespace
+          kubernetes.core.k8s:
+            api_version: v1
+            kind: Namespace
+            name: external-secrets
+            state: present
+
+        - name: Token secret
+          kubernetes.core.k8s:
+            state: present
+            definition:
+              apiVersion: v1
+              kind: Secret
+              metadata:
+                name: onepassword-service-account
+                namespace: external-secrets
+              type: Opaque
+              stringData:
+                token: "{{ onepassword_service_account_token }}"
+          no_log: true
+          when: onepassword_service_account_token | length > 0
+          # The namespace isn't really created during a --check run
+          ignore_errors: "{{ ansible_check_mode }}"
+
+    # ----------------------------------------------------------------- argocd
+    - name: Argo CD
+      tags: [argocd]
+      block:
+        # Argo CD deploys deploy/ from GitHub, not from this checkout. If they differ, it deploys stale
+        # code (e.g. Vault instead of the 1Password store) and the later stages wait forever.
+        - name: Fetch {{ argocd_git_remote }}/{{ argocd_git_branch }}
+          ansible.builtin.command: git -C {{ repo_root }} fetch --quiet {{ argocd_git_remote }} {{ argocd_git_branch }}
+          changed_when: false
+          check_mode: false
+
+        - name: Compare deploy/ with {{ argocd_git_remote }}/{{ argocd_git_branch }}
+          ansible.builtin.shell: |
+            set -e
+            git -C {{ repo_root }} diff --name-status {{ argocd_git_remote }}/{{ argocd_git_branch }} -- deploy
+            git -C {{ repo_root }} ls-files --others --exclude-standard -- deploy | sed 's/^/?\t/'
+          register: deploy_drift
+          changed_when: false
+          check_mode: false
+
+        - name: Require deploy/ to be pushed
+          ansible.builtin.assert:
+            that: deploy_drift.stdout | length == 0
+            fail_msg: |
+              deploy/ differs from {{ argocd_git_remote }}/{{ argocd_git_branch }}, which is what Argo CD deploys:
+              {{ deploy_drift.stdout }}
+              Commit and push first, or re-run with -e allow_unpushed_deploy=true.
+            quiet: true
+          when: not allow_unpushed_deploy | bool
+
+        - name: Install Argo CD
+          kubernetes.core.helm:
+            name: argocd
+            chart_ref: argo-cd
+            chart_repo_url: https://argoproj.github.io/argo-helm
+            chart_version: "{{ argocd_chart_version }}"
+            release_namespace: argocd
+            create_namespace: true
+            values_files:
+              - "{{ setup_dir }}/argocd/argocd-values.yaml"
+            wait: true
+            wait_timeout: 10m
+
+        - name: Install argocd-apps (app of apps for deploy/support and deploy/applications)
+          kubernetes.core.helm:
+            name: argocd-apps
+            chart_ref: argocd-apps
+            chart_repo_url: https://argoproj.github.io/argo-helm
+            chart_version: "{{ argocd_apps_chart_version }}"
+            release_namespace: argocd
+            values_files:
+              - "{{ setup_dir }}/argocd/argocd-apps.yaml"
+
+    # ------------------------------------------- wait for Argo CD to deliver ESO
+    - name: Wait for Argo CD to deliver External Secrets
+      tags: [gateway-cert, cloudflare-ddns]
+      when: not ansible_check_mode
+      block:
+        # Fails (and retries) until Argo CD has installed ESO's CRDs and the store reports Ready
+        - name: Wait for the onepassword ClusterSecretStore to be Ready
+          kubernetes.core.k8s_info:
+            api_version: external-secrets.io/v1
+            kind: ClusterSecretStore
+            name: onepassword
+          register: css
+          until: >-
+            css.resources is defined and css.resources | length > 0 and
+            (css.resources[0].status.conditions | default([])
+             | selectattr('type', 'equalto', 'Ready')
+             | selectattr('status', 'equalto', 'True') | list | length > 0)
+          retries: "{{ external_secrets_wait_retries }}"
+          delay: 10
+      rescue:
+        - name: External Secrets isn't ready
+          ansible.builtin.fail:
+            msg: >-
+              The onepassword ClusterSecretStore isn't Ready. Check that Argo CD synced deploy/support
+              (kubectl -n argocd get applications), that the repo is pushed to GitHub, and that the
+              1Password token is valid (kubectl describe clustersecretstore onepassword).
+
+    # ----------------------------------------------------------- gateway-cert
+    - name: Wildcard certificate for the Gateway
+      tags: [gateway-cert]
+      block:
+        - name: Cloudflare token, DNS-01 issuer and wildcard certificate
+          kubernetes.core.k8s:
+            src: "{{ setup_dir }}/cert-manager/{{ item }}"
+            state: present
+          loop:
+            - cloudflare-api-token-externalsecret.yaml
+            - cloudflare-clusterissuer.yaml
+            - wildcard-certificate.yaml
+          ignore_errors: "{{ ansible_check_mode }}"
+
+        - name: Wait for the wildcard certificate
+          kubernetes.core.k8s_info:
+            api_version: cert-manager.io/v1
+            kind: Certificate
+            name: wildcard-mahoney-ltd
+            namespace: kube-system
+            wait: true
+            wait_condition:
+              type: Ready
+              status: "True"
+            wait_timeout: 600
+          when: not ansible_check_mode
+
+    # -------------------------------------------------------- cloudflare-ddns
+    - name: Cloudflare DDNS
+      tags: [cloudflare-ddns]
+      kubernetes.core.k8s:
+        src: "{{ setup_dir }}/cloudflare-ddns/{{ item }}"
+        state: present
+      loop:
+        - deployment.yaml
+        - externalsecret.yaml
+      ignore_errors: "{{ ansible_check_mode }}"

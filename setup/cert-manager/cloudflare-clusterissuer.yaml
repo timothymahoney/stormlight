@@ -1,0 +1,21 @@
+# Let's Encrypt issuer that solves DNS-01 challenges in Cloudflare.
+# Used for the *.mahoney.ltd wildcard (wildcards can only be issued over DNS-01).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-cloudflare
+spec:
+  acme:
+    email: tim@timothymahoney.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-cloudflare
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: api-token
+        selector:
+          dnsZones:
+            - mahoney.ltd

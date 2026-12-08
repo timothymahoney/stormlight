@@ -1,0 +1,59 @@
+# Keeps the Cloudflare A records pointed at the current Verizon Fios WAN IP.
+# https://github.com/favonia/cloudflare-ddns
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudflare-ddns
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflare-ddns
+  namespace: cloudflare-ddns
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: cloudflare-ddns
+  template:
+    metadata:
+      labels:
+        app: cloudflare-ddns
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+      containers:
+        - name: cloudflare-ddns
+          image: favonia/cloudflare-ddns:1.18.0
+          env:
+            - name: CLOUDFLARE_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflare-api-token
+                  key: api-token
+            - name: DOMAINS
+              value: "mahoney.ltd,*.mahoney.ltd,registry.mahoney.ltd"
+            # Proxy everything through Cloudflare except the registry
+            # (Cloudflare's 100 MB request body limit breaks large image pushes)
+            - name: PROXIED
+              value: "!is(registry.mahoney.ltd)"
+            - name: IP6_PROVIDER
+              value: none
+            - name: UPDATE_CRON
+              value: "@every 5m"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]

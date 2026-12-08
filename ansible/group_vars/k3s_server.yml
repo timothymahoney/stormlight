@@ -1,0 +1,2 @@
+# Extra packages for the control plane (bondsmith) only
+server_packages: []

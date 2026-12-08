@@ -1,0 +1,16 @@
+# Wildcard certificate served by the Traefik Gateway's websecure listener.
+# Lives in kube-system next to the Gateway so no ReferenceGrant is needed.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-mahoney-ltd
+  namespace: kube-system
+spec:
+  secretName: wildcard-mahoney-ltd-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-cloudflare
+  commonName: "*.mahoney.ltd"
+  dnsNames:
+    - "*.mahoney.ltd"
+    - mahoney.ltd

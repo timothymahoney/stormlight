@@ -54,7 +54,7 @@ I recently got the itch to upgrade my network equipment. I saved up a bit and go
 |---|---|---|
 | OS | Ubuntu Server | 26.04.1 LTS |
 | Kubernetes | k3s (stock: Traefik, flannel VXLAN, ServiceLB, local-path) | v1.37.3+k3s1 |
-| Ingress | Traefik (bundled with k3s) | 3.7 |
+| Ingress / Gateway API | Traefik (bundled with k3s) | 3.7 |
 | GitOps | Argo CD (`argo/argo-cd` chart) | 10.20.4 |
 | Certificates | cert-manager, Let's Encrypt HTTP-01 | v1.21.3 |
 
@@ -66,15 +66,30 @@ The Pi was imaged with RPi-Imager; the NUCs were installed from a USB key (my ro
 
 I originally ripped out Traefik and Flannel in favor of Calico and the NGINX ingress controller. On the current rebuild I've gone back to a **stock k3s install**: Traefik's standard `Ingress` support (plus `ingressClassName: traefik`) means Helm charts work without custom CRDs, and fewer moving parts is nicer on a homelab. See [`setup/k3s`](setup/k3s/README.md) for the exact install and join commands.
 
-The agents need `nfs-common` installed for NFS volumes to mount.
+The nodes need `nfs-common` installed for NFS volumes to mount; [`ansible/`](ansible/README.md) handles that (`ansible-playbook packages.yml`).
 
 ### Bootstrapping
 
-Everything after k3s is either a one-time `helm install` from `setup/` or managed by Argo CD from `deploy/`:
+Everything after k3s is either a one-time install from `setup/` or managed by Argo CD from `deploy/`.
+[`ansible/bootstrap.yml`](ansible/README.md) runs steps 2–6 in order (`OP_SERVICE_ACCOUNT_TOKEN='ops_...' ansible-playbook bootstrap.yml`); the READMEs below describe each step by hand:
 
 1. [`setup/k3s`](setup/k3s/README.md): install the server on bondsmith and join the agents.
-2. [`setup/cert-manager`](setup/cert-manager/README.md): cert-manager, the `letsencrypt-prod` ClusterIssuer and the Traefik HTTPS redirect middleware.
-3. [`setup/argocd`](setup/argocd/README.md): Argo CD, plus `argocd-apps`, which creates the two app-of-apps Applications below.
+2. [`setup/traefik`](setup/traefik/README.md): turn on Traefik's Gateway API provider (Gateway `kube-system/traefik-gateway`) and the HTTP → HTTPS redirect route.
+3. [`setup/cert-manager`](setup/cert-manager/README.md): cert-manager, the `letsencrypt-prod` ClusterIssuer and the Traefik HTTPS redirect middleware.
+4. [`setup/external-secrets`](setup/external-secrets/README.md): create the 1Password service account token secret.
+5. [`setup/argocd`](setup/argocd/README.md): Argo CD, plus `argocd-apps`, which creates the two app-of-apps Applications below.
+6. Once Argo CD has synced External Secrets Operator: the Cloudflare DNS-01 issuer and the `*.mahoney.ltd` wildcard certificate ([`setup/cert-manager`](setup/cert-manager/README.md)), and [`setup/cloudflare-ddns`](setup/cloudflare-ddns/README.md) to keep Cloudflare pointed at the Fios IP.
+
+### Networking
+
+```
+Internet → Cloudflare (*.mahoney.ltd, proxied) → Fios WAN IP → UDM Pro (443/80 forwarded to a node)
+        → Traefik (ServiceLB on every node) → Gateway kube-system/traefik-gateway → HTTPRoutes → Services
+```
+
+* The Fios IP is dynamic; `cloudflare-ddns` updates `mahoney.ltd` and `*.mahoney.ltd` (proxied) and `registry.mahoney.ltd` (DNS only).
+* Cloudflare SSL/TLS mode: **Full (strict)**. Traefik serves the Let's Encrypt wildcard certificate.
+* New apps should use an HTTPRoute on the Gateway. The remaining Ingresses (grafana, registry) still work through Traefik's Ingress support.
 
 ### What Argo CD deploys
 
@@ -82,20 +97,20 @@ Everything after k3s is either a one-time `helm install` from `setup/` or manage
 
 | App | Source | Version | Namespace |
 |---|---|---|---|
-| csi-driver-nfs | kubernetes-csi/csi-driver-nfs | v4.13.6 | kube-system |
+| csi-driver-nfs | Helm repo `kubernetes-csi/csi-driver-nfs` | 4.13.6 | kube-system |
 | `truthwatcher` StorageClass | this repo | n/a | n/a |
-| vault | hashicorp/vault-helm | v0.35.0 | vault |
-| external-secrets | external-secrets/external-secrets | 2.15.0 | external-secrets |
+| external-secrets | Helm repo `charts.external-secrets.io` | 2.15.0 | external-secrets |
+| `onepassword` ClusterSecretStore | this repo | n/a | n/a |
 | docker-registry | `charts/docker-registry` (vendored) | 2.1.0 | support-docker-registry |
 
 `deploy/applications` (project `applications`):
 
 | App | Source | Version | Namespace |
 |---|---|---|---|
-| prometheus | prometheus-community/helm-charts | 31.0.2 | prometheus |
-| grafana | grafana/helm-charts | 10.5.15 | grafana |
+| prometheus | Helm repo `prometheus-community` | 31.0.2 | prometheus |
+| grafana | Helm repo `grafana-community` | 14.7.1 | grafana |
 
-Public endpoints (all `*.mahoney.ltd`, TLS from Let's Encrypt): `argocd`, `grafana`, `registry`, `vault`.
+Public endpoints (all `*.mahoney.ltd`, TLS from Let's Encrypt): `argocd`, `grafana`, `registry`.
 
 ### Storage
 
@@ -103,13 +118,13 @@ Public endpoints (all `*.mahoney.ltd`, TLS from Let's Encrypt): `argocd`, `grafa
 
 ### Secrets
 
-Vault runs in-cluster with its data on the NAS. [External Secrets Operator](https://external-secrets.io) replaces the archived `kubernetes-external-secrets` project. It syncs Vault values into Kubernetes `Secret`s. The `ClusterSecretStore` for Vault (`http://vault.vault:8200`) still needs to be created once Vault is initialized and unsealed (TODO). Grafana expects the `grafana/grafana-mysql-database` secret to exist.
+Secrets live in a dedicated `stormlight` vault in **1Password**. [External Secrets Operator](https://external-secrets.io) reads them with a read-only 1Password service account (no Connect server) and writes normal Kubernetes `Secret`s, so nothing secret is committed and secrets come back automatically after a cluster rebuild. The service account token is the one secret created by hand; see [`setup/external-secrets`](setup/external-secrets/README.md).
 
 ## Repo layout
 
 ```
-setup/    one-time, hand-applied bootstrap (k3s, cert-manager, argocd)
+ansible/  node OS configuration (packages such as nfs-common)
+setup/    one-time, hand-applied bootstrap (k3s, traefik gateway, cert-manager, 1Password token, argocd, cloudflare-ddns)
 deploy/   Helm charts of Argo CD Applications (app of apps): support/ and applications/
-charts/   vendored third-party charts (docker-registry, gitlab-runner)
-docker/   custom images (gitlab-runner job image)
+charts/   vendored third-party charts (docker-registry)
 ```

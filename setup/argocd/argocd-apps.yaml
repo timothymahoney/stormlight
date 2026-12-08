@@ -61,6 +61,12 @@ applications:
       automated:
         prune: true
         selfHeal: true
+      # The 1Password ClusterSecretStore needs ESO's CRDs, which a child Application installs
+      retry:
+        limit: -1
+        backoff:
+          duration: 30s
+          maxDuration: 5m
   applications:
     namespace: argocd
     project: applications

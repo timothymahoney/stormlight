@@ -1,0 +1,27 @@
+# Install OS packages on the cluster nodes.
+#   cd ansible && ansible-playbook packages.yml
+- name: Install node packages
+  hosts: cluster
+  tasks:
+    - name: Install common packages
+      ansible.builtin.apt:
+        name: "{{ common_packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install server packages
+      ansible.builtin.apt:
+        name: "{{ server_packages }}"
+        state: present
+      when:
+        - "'k3s_server' in group_names"
+        - server_packages | length > 0
+
+    - name: Install agent packages
+      ansible.builtin.apt:
+        name: "{{ agent_packages }}"
+        state: present
+      when:
+        - "'k3s_agents' in group_names"
+        - agent_packages | length > 0

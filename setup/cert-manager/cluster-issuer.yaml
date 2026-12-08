@@ -6,9 +6,9 @@
 #   acme:
 #     email: tim@timothymahoney.com
 #     privateKeySecretRef:
-#       name: stormlight-cluster-issuer-key    
+#       name: stormlight-cluster-issuer-key
 #     server: https://acme-v02.api.letsencrypt.org/directory
-#     preferredChain: "ISRG Root X1" 
+#     preferredChain: "ISRG Root X1"
 #     solvers:
 #     - dns01:
 #         cloudflare:
@@ -16,8 +16,6 @@
 #           apiTokenSecretRef:
 #             name: cloudflare-api-token-secret
 #             key: api-token
-
-
 
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer

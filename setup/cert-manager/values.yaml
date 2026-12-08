@@ -10,3 +10,10 @@ ingressShim:
   defaultIssuerName: letsencrypt-prod
   defaultIssuerKind: ClusterIssuer
   defaultIssuerGroup: cert-manager.io
+
+# Lets cert-manager watch Gateway API resources (Gateway / HTTPRoute)
+config:
+  apiVersion: controller.config.cert-manager.io/v1alpha1
+  kind: ControllerConfiguration
+  gatewayAPI:
+    enabled: true

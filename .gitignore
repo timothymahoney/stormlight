@@ -27,3 +27,44 @@ override.tf.json
 
 # Include tfplan files to ignore the plan output of command: terraform plan -out=tfplan
 # example: *tfplan*
+
+# --- Secrets & credentials -------------------------------------------------
+# Secrets live in 1Password (see setup/external-secrets); never commit them here.
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ecdsa*
+id_ed25519*
+*token*.txt
+node-token
+credentials*
+*secret*.local.yaml
+
+# Kubeconfigs (e.g. a copy of bondsmith:/etc/rancher/k3s/k3s.yaml)
+k3s.yaml
+kubeconfig
+*.kubeconfig
+.kube/
+
+# Helm values overrides kept locally
+*.local.yaml
+values.local.yaml
+
+# --- Ansible ----------------------------------------------------------------
+*.retry
+.ansible/
+ansible/collections/
+*.vault-pass
+.vault_pass*
+
+# --- Editors / OS -----------------------------------------------------------
+.DS_Store
+.idea/
+.vscode/
+*.swp

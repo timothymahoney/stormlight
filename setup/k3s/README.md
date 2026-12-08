@@ -7,11 +7,11 @@ Current version: **v1.37.3+k3s1** on Ubuntu 26.04.1 LTS.
 
 ## Node prerequisites
 
-On the NUCs (anything that runs workloads), install the NFS client so the `truthwatcher`
-StorageClass (csi-driver-nfs) can mount volumes from the NAS:
+Install the base packages, including `nfs-common` so the `truthwatcher` StorageClass (csi-driver-nfs)
+can mount volumes from the NAS. This is done with Ansible; see [`ansible/`](../../ansible/README.md):
 
 ```sh
-sudo apt-get install -y nfs-common
+cd ansible && ansible-playbook packages.yml
 ```
 
 ## Control plane: bondsmith

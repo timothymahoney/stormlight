@@ -6,9 +6,9 @@ metadata:
 spec:
   project: applications
   source:
-    repoURL: https://github.com/grafana/helm-charts.git
-    targetRevision: grafana-10.5.15
-    path: charts/grafana
+    repoURL: https://grafana-community.github.io/helm-charts
+    chart: grafana
+    targetRevision: 14.7.1
     helm:
       version: v3
       values: |
@@ -26,6 +26,24 @@ spec:
         envFromSecrets:
         - name: grafana-mysql-database
           optional: false
+        # Synced from the 1Password item "grafana-mysql-database": each field label
+        # (GF_DATABASE_HOST, GF_DATABASE_USER, ...) becomes an env var.
+        extraObjects:
+        - apiVersion: external-secrets.io/v1
+          kind: ExternalSecret
+          metadata:
+            name: grafana-mysql-database
+          spec:
+            refreshInterval: 1h
+            secretStoreRef:
+              kind: ClusterSecretStore
+              name: onepassword
+            target:
+              name: grafana-mysql-database
+              creationPolicy: Owner
+            dataFrom:
+            - extract:
+                key: grafana-mysql-database
         plugins:
         - grafana-clock-panel
         ingress:

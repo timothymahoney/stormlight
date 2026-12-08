@@ -1,0 +1,25 @@
+# Settings for bootstrap.yml (cluster bootstrap from setup/)
+
+kubeconfig: "{{ lookup('env', 'HOME') }}/.kube/config"
+kube_context: stormlight
+
+repo_root: "{{ playbook_dir }}/.."
+setup_dir: "{{ repo_root }}/setup"
+
+# Argo CD syncs deploy/ from this remote branch; bootstrap.yml refuses to install Argo CD
+# while the local deploy/ differs from it (override with -e allow_unpushed_deploy=true)
+argocd_git_remote: origin
+argocd_git_branch: main
+allow_unpushed_deploy: false
+
+cert_manager_chart_version: v1.21.3
+argocd_chart_version: 10.20.4
+argocd_apps_chart_version: 2.0.10
+
+# 1Password service account token. Only needed the first time (when the
+# external-secrets/onepassword-service-account secret doesn't exist yet).
+onepassword_service_account_token: "{{ lookup('env', 'OP_SERVICE_ACCOUNT_TOKEN') }}"
+
+# How long to wait for Argo CD to deploy External Secrets Operator and the
+# onepassword ClusterSecretStore before the post-Argo stages
+external_secrets_wait_retries: 60   # x 10s

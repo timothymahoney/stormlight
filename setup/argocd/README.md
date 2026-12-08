@@ -23,5 +23,10 @@ The initial admin password:
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
 ```
 
-The UI is served at https://argocd.mahoney.ltd through Traefik. cert-manager (see `setup/cert-manager`)
-must be installed first so that the `argocd-server-tls` certificate can be issued.
+The UI is served at https://argocd.mahoney.ltd by an HTTPRoute on the Traefik Gateway (`setup/traefik`).
+HTTPS works once the wildcard certificate is issued. That needs External Secrets Operator, which Argo CD itself
+deploys, so on a fresh cluster use a port-forward until then:
+
+```sh
+kubectl -n argocd port-forward svc/argocd-server 8080:80   # http://localhost:8080
+```

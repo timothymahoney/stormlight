@@ -6,13 +6,9 @@ metadata:
 spec:
   project: support
   source:
-    repoURL: https://github.com/kubernetes-csi/csi-driver-nfs.git
-    targetRevision: v4.13.6
-    path: charts/v4.13.6/csi-driver-nfs
-    helm:
-      version: v3
-      valueFiles:
-      - values.yaml
+    repoURL: https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
+    chart: csi-driver-nfs
+    targetRevision: 4.13.6
   destination:
     server: {{ .Values.kubernetes_api }}
     namespace: kube-system
