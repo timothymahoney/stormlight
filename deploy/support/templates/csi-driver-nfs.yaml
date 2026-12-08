@@ -7,8 +7,8 @@ spec:
   project: support
   source:
     repoURL: https://github.com/kubernetes-csi/csi-driver-nfs.git
-    targetRevision: v3.1.0
-    path: charts/v3.1.0/csi-driver-nfs
+    targetRevision: v4.13.6
+    path: charts/v4.13.6/csi-driver-nfs
     helm:
       version: v3
       valueFiles:

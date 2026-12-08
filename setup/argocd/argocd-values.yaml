@@ -1,3 +1,12 @@
+# Values for the argo-cd Helm chart (https://github.com/argoproj/argo-helm, chart 10.x)
+global:
+  domain: argocd.mahoney.ltd
+
+configs:
+  params:
+    # TLS is terminated at Traefik
+    server.insecure: true
+
 controller:
   resources:
     requests:
@@ -15,31 +24,11 @@ repoServer:
     limits:
       cpu: 500m
       memory: 2048Mi
+
 dex:
   enabled: false
-  # extraVolumes:
-  # - name: argocd-okta-certificate
-  #   secret:
-  #     secretName: argocd-okta-secret
-  # extraVolumeMounts:
-  # - name: argocd-okta-certificate
-  #   mountPath: "/etc/argocd-okta-certificate/"
-  #   readOnly: true
+
 server:
-  # rbacConfig:
-  #   policy.default: role:readonly
-  #   policy.csv: |
-  #     g, argocd-admins, role:admin
-  #     g, argocd-readonly, role:readonly
-  config:
-    url: https://argocd.mahoney.ltd
-    # application.instanceLabelKey: argocd.argoproj.io/instance
-    repositories: |
-      - url: git@github.com:timothymahoney/stormlight.git
-
-  extraArgs:
-    - --insecure
-
   resources:
     requests:
       cpu: 250m
@@ -48,17 +37,10 @@ server:
       cpu: 500m
       memory: 256Mi
   ingress:
-    https: false
     enabled: true
-    ingressClassName: "traefik"
-    hosts:
-    - argocd.mahoney.ltd
-    paths:
-    - /
-    tls:
-    - hosts:
-      - argocd.mahoney.ltd
-      secretName: argocd-tls
+    ingressClassName: traefik
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      kubernetes.io/tls-acme: "true"
+      traefik.ingress.kubernetes.io/router.middlewares: default-redirect-https@kubernetescrd
+    # Uses the argocd-server-tls secret, issued by cert-manager
+    tls: true

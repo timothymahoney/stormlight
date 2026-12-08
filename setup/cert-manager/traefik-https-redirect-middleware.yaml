@@ -1,7 +1,9 @@
-apiVersion: traefik.containo.us/v1alpha1
+# Referenced by ingresses as `default-redirect-https@kubernetescrd`
+apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
   name: redirect-https
+  namespace: default
 spec:
   redirectScheme:
     scheme: https

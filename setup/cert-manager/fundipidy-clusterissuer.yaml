@@ -11,5 +11,5 @@ spec:
     preferredChain: "ISRG Root X1" 
     solvers:
     - http01:
-       ingress:
-         class: nginx
+        ingress:
+          ingressClassName: traefik

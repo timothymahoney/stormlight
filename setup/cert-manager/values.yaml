@@ -1,10 +1,12 @@
 ---
-installCRDs: true
+# Values for the cert-manager Helm chart (https://charts.jetstack.io, v1.21.x)
+crds:
+  enabled: true
 securityContext:
   fsGroup: 1000
   runAsUser: 1000
   runAsNonRoot: true
 ingressShim:
-  defaultIssuerName: letsencrypt
+  defaultIssuerName: letsencrypt-prod
   defaultIssuerKind: ClusterIssuer
   defaultIssuerGroup: cert-manager.io

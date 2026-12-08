@@ -1,0 +1,28 @@
+name: Lint
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v5
+
+      - name: Lint and render charts
+        run: |
+          for chart in deploy/support deploy/applications setup/site; do
+            helm lint "$chart"
+            helm template "$chart" > /dev/null
+          done
+
+      - name: Validate YAML in setup/
+        run: |
+          pip install --quiet yamllint
+          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' setup/argocd setup/cert-manager setup/whoami setup/k3s

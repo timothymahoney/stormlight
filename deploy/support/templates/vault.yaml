@@ -7,7 +7,7 @@ spec:
   project: support
   source:
     repoURL: https://github.com/hashicorp/vault-helm.git
-    targetRevision: v0.18.0
+    targetRevision: v0.35.0
     path: .
     helm:
       version: v3
@@ -21,9 +21,9 @@ spec:
             enabled: true
             labels: {}
             annotations:
-              kubernetes.io/tls-acme: "true"
-              kubernetes.io/ingress.class: "nginx"
-            ingressClassName: "nginx"
+              cert-manager.io/cluster-issuer: letsencrypt-prod
+              traefik.ingress.kubernetes.io/router.middlewares: default-redirect-https@kubernetescrd
+            ingressClassName: traefik
             pathType: Prefix
             activeService: true
             hosts:

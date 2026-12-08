@@ -20,13 +20,8 @@ spec:
           hosts:
             - registry.mahoney.ltd
           annotations:
-            kubernetes.io/ingress.class: traefik
-            kubernetes.io/tls-acme: "true"
             cert-manager.io/cluster-issuer: letsencrypt-prod
             traefik.ingress.kubernetes.io/router.middlewares: default-redirect-https@kubernetescrd
-            # nginx.ingress.kubernetes.io/proxy-body-size: "1000m"
-            # nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
-            # nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
           labels: {}
           tls:
             - secretName: registry-tls

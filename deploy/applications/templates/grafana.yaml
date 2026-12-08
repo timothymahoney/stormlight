@@ -7,7 +7,7 @@ spec:
   project: applications
   source:
     repoURL: https://github.com/grafana/helm-charts.git
-    targetRevision: grafana-7.3.7
+    targetRevision: grafana-10.5.15
     path: charts/grafana
     helm:
       version: v3
@@ -32,8 +32,8 @@ spec:
           enabled: true
           ingressClassName: traefik
           annotations:
-            cert-manager.io/cluster-issuer: "letsencrypt-prod"
-            kubernetes.io/tls-acme: "true"
+            cert-manager.io/cluster-issuer: letsencrypt-prod
+            traefik.ingress.kubernetes.io/router.middlewares: default-redirect-https@kubernetescrd
           labels: {}
           path: /
           pathType: Prefix
