@@ -61,7 +61,7 @@ applications:
       automated:
         prune: true
         selfHeal: true
-      # The 1Password ClusterSecretStore needs ESO's CRDs, which a child Application installs
+      # Keep retrying failed syncs (e.g. CRDs installed by a child Application)
       retry:
         limit: -1
         backoff:

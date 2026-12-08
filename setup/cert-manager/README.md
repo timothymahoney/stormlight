@@ -23,7 +23,7 @@ kubectl apply -f setup/cert-manager/traefik-https-redirect-middleware.yaml
    * No client IP filtering (the WAN IP is dynamic)
 2. Save it in 1Password, in the `stormlight` vault, as an item named `cloudflare-api-token` with the token in a field labelled `token`.
    The DDNS updater (`setup/cloudflare-ddns`) uses the same item.
-3. Once Argo CD has deployed External Secrets Operator and the `onepassword` ClusterSecretStore:
+3. Once External Secrets Operator and the `onepassword` ClusterSecretStore are installed (`setup/external-secrets`):
 
 ```sh
 kubectl apply -f setup/cert-manager/cloudflare-api-token-externalsecret.yaml

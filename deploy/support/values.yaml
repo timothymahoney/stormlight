@@ -1,6 +1,2 @@
 ---
 kubernetes_api: https://kubernetes.default.svc
-
-onepassword:
-  # 1Password vault that holds the cluster's secrets
-  vault: stormlight

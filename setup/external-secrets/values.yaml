@@ -1,0 +1,7 @@
+# Values for the external-secrets Helm chart (https://charts.external-secrets.io, 2.15.x)
+# Installed by ansible/bootstrap.yml (tag external-secrets) before Argo CD, so secrets
+# (Cloudflare token, app credentials) are available from the first sync.
+installCRDs: true
+serviceAccount:
+  create: true
+  name: external-secrets

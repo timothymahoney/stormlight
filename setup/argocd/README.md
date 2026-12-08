@@ -24,8 +24,8 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
 ```
 
 The UI is served at https://argocd.mahoney.ltd by an HTTPRoute on the Traefik Gateway (`setup/traefik`).
-HTTPS works once the wildcard certificate is issued. That needs External Secrets Operator, which Argo CD itself
-deploys, so on a fresh cluster use a port-forward until then:
+HTTPS uses the wildcard certificate, which the bootstrap issues before Argo CD is installed. If it isn't Ready
+yet (`kubectl -n kube-system get certificate`), use a port-forward:
 
 ```sh
 kubectl -n argocd port-forward svc/argocd-server 8080:80   # http://localhost:8080

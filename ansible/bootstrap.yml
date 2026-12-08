@@ -4,7 +4,7 @@
 #   OP_SERVICE_ACCOUNT_TOKEN='ops_...' ansible-playbook bootstrap.yml
 #
 # Stages run in order and can be selected with tags:
-#   traefik, cert-manager, onepassword, argocd, gateway-cert, cloudflare-ddns
+#   traefik, cert-manager, external-secrets, gateway-cert, cloudflare-ddns, argocd
 # Runs on this machine against the cluster in ~/.kube/config (context "stormlight").
 - name: Bootstrap stormlight cluster
   hosts: localhost
@@ -18,6 +18,36 @@
     K8S_AUTH_CONTEXT: "{{ kube_context }}"
 
   tasks:
+    # ------------------------------------------------------------- preflight
+    # Argo CD deploys deploy/ from GitHub, not from this checkout. If they differ it deploys stale
+    # code (e.g. an Argo-managed External Secrets that would fight the Helm release installed here).
+    - name: Check deploy/ is pushed
+      tags: [external-secrets, argocd]
+      when: not allow_unpushed_deploy | bool
+      block:
+        - name: Fetch {{ argocd_git_remote }}/{{ argocd_git_branch }}
+          ansible.builtin.command: git -C {{ repo_root }} fetch --quiet {{ argocd_git_remote }} {{ argocd_git_branch }}
+          changed_when: false
+          check_mode: false
+
+        - name: Compare deploy/ with {{ argocd_git_remote }}/{{ argocd_git_branch }}
+          ansible.builtin.shell: |
+            set -e
+            git -C {{ repo_root }} diff --name-status {{ argocd_git_remote }}/{{ argocd_git_branch }} -- deploy
+            git -C {{ repo_root }} ls-files --others --exclude-standard -- deploy | sed 's/^/?\t/'
+          register: deploy_drift
+          changed_when: false
+          check_mode: false
+
+        - name: Require deploy/ to be pushed
+          ansible.builtin.assert:
+            that: deploy_drift.stdout | length == 0
+            fail_msg: |
+              deploy/ differs from {{ argocd_git_remote }}/{{ argocd_git_branch }}, which is what Argo CD deploys:
+              {{ deploy_drift.stdout }}
+              Commit and push first, or re-run with -e allow_unpushed_deploy=true.
+            quiet: true
+
     # ---------------------------------------------------------------- traefik
     - name: Traefik
       tags: [traefik]
@@ -71,11 +101,11 @@
           # The CRDs don't exist yet during a --check run on a fresh cluster
           ignore_errors: "{{ ansible_check_mode }}"
 
-    # ------------------------------------------------------------ onepassword
-    - name: 1Password service account token
-      tags: [onepassword]
+    # ------------------------------------------------------- external-secrets
+    - name: External Secrets Operator + 1Password
+      tags: [external-secrets]
       block:
-        - name: Look for an existing token secret
+        - name: Look for an existing 1Password token secret
           kubernetes.core.k8s_info:
             kind: Secret
             name: onepassword-service-account
@@ -97,7 +127,7 @@
             name: external-secrets
             state: present
 
-        - name: Token secret
+        - name: 1Password token secret
           kubernetes.core.k8s:
             state: present
             definition:
@@ -114,65 +144,36 @@
           # The namespace isn't really created during a --check run
           ignore_errors: "{{ ansible_check_mode }}"
 
-    # ----------------------------------------------------------------- argocd
-    - name: Argo CD
-      tags: [argocd]
-      block:
-        # Argo CD deploys deploy/ from GitHub, not from this checkout. If they differ, it deploys stale
-        # code (e.g. Vault instead of the 1Password store) and the later stages wait forever.
-        - name: Fetch {{ argocd_git_remote }}/{{ argocd_git_branch }}
-          ansible.builtin.command: git -C {{ repo_root }} fetch --quiet {{ argocd_git_remote }} {{ argocd_git_branch }}
-          changed_when: false
-          check_mode: false
+        # Older layouts deployed ESO through Argo CD. Drop that Application (it has no finalizer,
+        # so its resources stay) and let the Helm release below take them over.
+        - name: Remove the Argo CD-managed external-secrets Application
+          kubernetes.core.k8s:
+            api_version: argoproj.io/v1alpha1
+            kind: Application
+            name: external-secrets
+            namespace: argocd
+            state: absent
+          failed_when: false
 
-        - name: Compare deploy/ with {{ argocd_git_remote }}/{{ argocd_git_branch }}
-          ansible.builtin.shell: |
-            set -e
-            git -C {{ repo_root }} diff --name-status {{ argocd_git_remote }}/{{ argocd_git_branch }} -- deploy
-            git -C {{ repo_root }} ls-files --others --exclude-standard -- deploy | sed 's/^/?\t/'
-          register: deploy_drift
-          changed_when: false
-          check_mode: false
-
-        - name: Require deploy/ to be pushed
-          ansible.builtin.assert:
-            that: deploy_drift.stdout | length == 0
-            fail_msg: |
-              deploy/ differs from {{ argocd_git_remote }}/{{ argocd_git_branch }}, which is what Argo CD deploys:
-              {{ deploy_drift.stdout }}
-              Commit and push first, or re-run with -e allow_unpushed_deploy=true.
-            quiet: true
-          when: not allow_unpushed_deploy | bool
-
-        - name: Install Argo CD
+        - name: Install External Secrets Operator
           kubernetes.core.helm:
-            name: argocd
-            chart_ref: argo-cd
-            chart_repo_url: https://argoproj.github.io/argo-helm
-            chart_version: "{{ argocd_chart_version }}"
-            release_namespace: argocd
-            create_namespace: true
+            name: external-secrets
+            chart_ref: external-secrets
+            chart_repo_url: https://charts.external-secrets.io
+            chart_version: "{{ external_secrets_chart_version }}"
+            release_namespace: external-secrets
             values_files:
-              - "{{ setup_dir }}/argocd/argocd-values.yaml"
+              - "{{ setup_dir }}/external-secrets/values.yaml"
+            take_ownership: true
             wait: true
             wait_timeout: 10m
 
-        - name: Install argocd-apps (app of apps for deploy/support and deploy/applications)
-          kubernetes.core.helm:
-            name: argocd-apps
-            chart_ref: argocd-apps
-            chart_repo_url: https://argoproj.github.io/argo-helm
-            chart_version: "{{ argocd_apps_chart_version }}"
-            release_namespace: argocd
-            values_files:
-              - "{{ setup_dir }}/argocd/argocd-apps.yaml"
+        - name: onepassword ClusterSecretStore
+          kubernetes.core.k8s:
+            src: "{{ setup_dir }}/external-secrets/onepassword-secret-store.yaml"
+            state: present
+          ignore_errors: "{{ ansible_check_mode }}"
 
-    # ------------------------------------------- wait for Argo CD to deliver ESO
-    - name: Wait for Argo CD to deliver External Secrets
-      tags: [gateway-cert, cloudflare-ddns]
-      when: not ansible_check_mode
-      block:
-        # Fails (and retries) until Argo CD has installed ESO's CRDs and the store reports Ready
         - name: Wait for the onepassword ClusterSecretStore to be Ready
           kubernetes.core.k8s_info:
             api_version: external-secrets.io/v1
@@ -186,13 +187,15 @@
              | selectattr('status', 'equalto', 'True') | list | length > 0)
           retries: "{{ external_secrets_wait_retries }}"
           delay: 10
+          when: not ansible_check_mode
       rescue:
-        - name: External Secrets isn't ready
+        - name: External Secrets setup failed
           ansible.builtin.fail:
             msg: >-
-              The onepassword ClusterSecretStore isn't Ready. Check that Argo CD synced deploy/support
-              (kubectl -n argocd get applications), that the repo is pushed to GitHub, and that the
-              1Password token is valid (kubectl describe clustersecretstore onepassword).
+              External Secrets failed: {{ ansible_failed_result.msg | default('see above') }}.
+              If the store isn't Ready, check the 1Password token and vault name
+              (kubectl describe clustersecretstore onepassword).
+          when: not ansible_check_mode
 
     # ----------------------------------------------------------- gateway-cert
     - name: Wildcard certificate for the Gateway
@@ -231,3 +234,30 @@
         - deployment.yaml
         - externalsecret.yaml
       ignore_errors: "{{ ansible_check_mode }}"
+
+    # ----------------------------------------------------------------- argocd
+    - name: Argo CD
+      tags: [argocd]
+      block:
+        - name: Install Argo CD
+          kubernetes.core.helm:
+            name: argocd
+            chart_ref: argo-cd
+            chart_repo_url: https://argoproj.github.io/argo-helm
+            chart_version: "{{ argocd_chart_version }}"
+            release_namespace: argocd
+            create_namespace: true
+            values_files:
+              - "{{ setup_dir }}/argocd/argocd-values.yaml"
+            wait: true
+            wait_timeout: 10m
+
+        - name: Install argocd-apps (app of apps for deploy/support and deploy/applications)
+          kubernetes.core.helm:
+            name: argocd-apps
+            chart_ref: argocd-apps
+            chart_repo_url: https://argoproj.github.io/argo-helm
+            chart_version: "{{ argocd_apps_chart_version }}"
+            release_namespace: argocd
+            values_files:
+              - "{{ setup_dir }}/argocd/argocd-apps.yaml"

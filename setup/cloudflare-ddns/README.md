@@ -15,7 +15,7 @@ kubectl apply -f setup/cloudflare-ddns/externalsecret.yaml
 kubectl -n cloudflare-ddns logs deploy/cloudflare-ddns -f
 ```
 
-Needs External Secrets Operator and the `onepassword` ClusterSecretStore (both from `deploy/support`), plus the
+Needs External Secrets Operator and the `onepassword` ClusterSecretStore (both from `setup/external-secrets`), plus the
 `cloudflare-api-token` item in 1Password (see `setup/cert-manager/README.md`).
 
 With proxied records, set Cloudflare **SSL/TLS → Full (strict)**: Traefik serves a valid Let's Encrypt

@@ -71,14 +71,15 @@ The nodes need `nfs-common` installed for NFS volumes to mount; [`ansible/`](ans
 ### Bootstrapping
 
 Everything after k3s is either a one-time install from `setup/` or managed by Argo CD from `deploy/`.
-[`ansible/bootstrap.yml`](ansible/README.md) runs steps 2–6 in order (`OP_SERVICE_ACCOUNT_TOKEN='ops_...' ansible-playbook bootstrap.yml`); the READMEs below describe each step by hand:
+[`ansible/bootstrap.yml`](ansible/README.md) runs steps 2–7 in order (`OP_SERVICE_ACCOUNT_TOKEN='ops_...' ansible-playbook bootstrap.yml`); the READMEs below describe each step by hand:
 
 1. [`setup/k3s`](setup/k3s/README.md): install the server on bondsmith and join the agents.
 2. [`setup/traefik`](setup/traefik/README.md): turn on Traefik's Gateway API provider (Gateway `kube-system/traefik-gateway`) and the HTTP → HTTPS redirect route.
 3. [`setup/cert-manager`](setup/cert-manager/README.md): cert-manager, the `letsencrypt-prod` ClusterIssuer and the Traefik HTTPS redirect middleware.
-4. [`setup/external-secrets`](setup/external-secrets/README.md): create the 1Password service account token secret.
-5. [`setup/argocd`](setup/argocd/README.md): Argo CD, plus `argocd-apps`, which creates the two app-of-apps Applications below.
-6. Once Argo CD has synced External Secrets Operator: the Cloudflare DNS-01 issuer and the `*.mahoney.ltd` wildcard certificate ([`setup/cert-manager`](setup/cert-manager/README.md)), and [`setup/cloudflare-ddns`](setup/cloudflare-ddns/README.md) to keep Cloudflare pointed at the Fios IP.
+4. [`setup/external-secrets`](setup/external-secrets/README.md): the 1Password service account token secret, External Secrets Operator and the `onepassword` ClusterSecretStore.
+5. [`setup/cert-manager`](setup/cert-manager/README.md) (wildcard section): the Cloudflare DNS-01 issuer and the `*.mahoney.ltd` wildcard certificate.
+6. [`setup/cloudflare-ddns`](setup/cloudflare-ddns/README.md): keep Cloudflare pointed at the Fios IP.
+7. [`setup/argocd`](setup/argocd/README.md): Argo CD, plus `argocd-apps`, which creates the two app-of-apps Applications below.
 
 ### Networking
 
@@ -99,8 +100,6 @@ Internet → Cloudflare (*.mahoney.ltd, proxied) → Fios WAN IP → UDM Pro (44
 |---|---|---|---|
 | csi-driver-nfs | Helm repo `kubernetes-csi/csi-driver-nfs` | 4.13.6 | kube-system |
 | `truthwatcher` StorageClass | this repo | n/a | n/a |
-| external-secrets | Helm repo `charts.external-secrets.io` | 2.15.0 | external-secrets |
-| `onepassword` ClusterSecretStore | this repo | n/a | n/a |
 | docker-registry | `charts/docker-registry` (vendored) | 2.1.0 | support-docker-registry |
 
 `deploy/applications` (project `applications`):

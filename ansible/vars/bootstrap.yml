@@ -13,6 +13,7 @@ argocd_git_branch: main
 allow_unpushed_deploy: false
 
 cert_manager_chart_version: v1.21.3
+external_secrets_chart_version: 2.15.0
 argocd_chart_version: 10.20.4
 argocd_apps_chart_version: 2.0.10
 
@@ -20,6 +21,5 @@ argocd_apps_chart_version: 2.0.10
 # external-secrets/onepassword-service-account secret doesn't exist yet).
 onepassword_service_account_token: "{{ lookup('env', 'OP_SERVICE_ACCOUNT_TOKEN') }}"
 
-# How long to wait for Argo CD to deploy External Secrets Operator and the
-# onepassword ClusterSecretStore before the post-Argo stages
-external_secrets_wait_retries: 60   # x 10s
+# How long to wait for the onepassword ClusterSecretStore to become Ready
+external_secrets_wait_retries: 30   # x 10s

@@ -48,10 +48,16 @@ Every step is idempotent, so it's safe to re-run.
 |---|---|
 | `traefik` | `setup/traefik`: Gateway API HelmChartConfig, waits for `kube-system/traefik-gateway`, HTTPS redirect route |
 | `cert-manager` | cert-manager Helm chart, `letsencrypt-prod` issuer, Traefik redirect middleware |
-| `onepassword` | `external-secrets/onepassword-service-account` secret from `$OP_SERVICE_ACCOUNT_TOKEN` |
-| `argocd` | Checks that local `deploy/` matches GitHub `main` (what Argo CD deploys), then the Argo CD and argocd-apps Helm charts |
-| `gateway-cert` | Waits for Argo CD to deliver External Secrets (`onepassword` ClusterSecretStore Ready), then the Cloudflare token, DNS-01 issuer and `*.mahoney.ltd` certificate |
-| `cloudflare-ddns` | Same wait, then the DDNS Deployment and its ExternalSecret |
+| `external-secrets` | 1Password token secret from `$OP_SERVICE_ACCOUNT_TOKEN`, External Secrets Operator Helm chart, `onepassword` ClusterSecretStore (waits for Ready) |
+| `gateway-cert` | Cloudflare token (ExternalSecret), DNS-01 issuer and `*.mahoney.ltd` certificate (waits for Ready) |
+| `cloudflare-ddns` | The DDNS Deployment and its ExternalSecret |
+| `argocd` | Argo CD and argocd-apps Helm charts |
+
+The `external-secrets` and `argocd` stages first check that local `deploy/` matches GitHub `main`, which is what
+Argo CD deploys (override with `-e allow_unpushed_deploy=true`).
+
+External Secrets used to be deployed by Argo CD. On a cluster that still has that, the `external-secrets` stage
+deletes the Argo CD Application (its resources stay) and the Helm release takes them over (`take_ownership`).
 
 ```sh
 # first run on a new cluster (push the repo to GitHub first: Argo CD deploys from main)

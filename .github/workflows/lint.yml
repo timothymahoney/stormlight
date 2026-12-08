@@ -25,4 +25,4 @@ jobs:
       - name: Validate YAML in setup/
         run: |
           pip install --quiet yamllint
-          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' setup/argocd setup/cert-manager setup/traefik setup/cloudflare-ddns
+          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' setup/argocd setup/cert-manager setup/traefik setup/cloudflare-ddns setup/external-secrets
