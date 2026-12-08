@@ -17,7 +17,7 @@ jobs:
 
       - name: Lint and render charts
         run: |
-          for chart in deploy/support deploy/applications setup/site; do
+          for chart in deploy/support deploy/applications; do
             helm lint "$chart"
             helm template "$chart" > /dev/null
           done
@@ -25,4 +25,4 @@ jobs:
       - name: Validate YAML in setup/
         run: |
           pip install --quiet yamllint
-          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' setup/argocd setup/cert-manager setup/whoami setup/k3s
+          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' setup/argocd setup/cert-manager

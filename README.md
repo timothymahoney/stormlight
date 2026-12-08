@@ -94,12 +94,8 @@ Everything after k3s is either a one-time `helm install` from `setup/` or manage
 |---|---|---|---|
 | prometheus | prometheus-community/helm-charts | 31.0.2 | prometheus |
 | grafana | grafana/helm-charts | 10.5.15 | grafana |
-| pihole | MoJo2600/pihole-kubernetes | 2.39.0 | pihole |
-| gitlab-runner | `charts/gitlab-runner` (vendored) | 0.73.3 | cicd |
 
-Public endpoints (all `*.mahoney.ltd`, TLS from Let's Encrypt): `argocd`, `grafana`, `pihole`, `registry`, `vault`.
-
-Pi-hole's DNS is exposed as a `LoadBalancer` service, so k3s ServiceLB answers on port 53 of every node IP.
+Public endpoints (all `*.mahoney.ltd`, TLS from Let's Encrypt): `argocd`, `grafana`, `registry`, `vault`.
 
 ### Storage
 
@@ -107,12 +103,12 @@ Pi-hole's DNS is exposed as a `LoadBalancer` service, so k3s ServiceLB answers o
 
 ### Secrets
 
-Vault runs in-cluster with its data on the NAS. [External Secrets Operator](https://external-secrets.io) replaces the archived `kubernetes-external-secrets` project. It syncs Vault values into Kubernetes `Secret`s. The `ClusterSecretStore` for Vault (`http://vault.vault:8200`) still needs to be created once Vault is initialized and unsealed (TODO). Apps expect these secrets to exist: `grafana/grafana-mysql-database`, `pihole/pihole-admin`, `cicd/gitlab-runner`.
+Vault runs in-cluster with its data on the NAS. [External Secrets Operator](https://external-secrets.io) replaces the archived `kubernetes-external-secrets` project. It syncs Vault values into Kubernetes `Secret`s. The `ClusterSecretStore` for Vault (`http://vault.vault:8200`) still needs to be created once Vault is initialized and unsealed (TODO). Grafana expects the `grafana/grafana-mysql-database` secret to exist.
 
 ## Repo layout
 
 ```
-setup/    one-time, hand-applied bootstrap (k3s, cert-manager, argocd) and test manifests (whoami, site)
+setup/    one-time, hand-applied bootstrap (k3s, cert-manager, argocd)
 deploy/   Helm charts of Argo CD Applications (app of apps): support/ and applications/
 charts/   vendored third-party charts (docker-registry, gitlab-runner)
 docker/   custom images (gitlab-runner job image)
