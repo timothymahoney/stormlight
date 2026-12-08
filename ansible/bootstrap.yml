@@ -11,6 +11,10 @@
   connection: local
   gather_facts: false
   become: false
+  vars:
+    # Use the Python Ansible itself runs under (e.g. uv's venv, which has the kubernetes library),
+    # not the system python3 that interpreter_python = auto_silent would discover
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
   vars_files:
     - vars/bootstrap.yml
   environment:
@@ -144,17 +148,6 @@
           # The namespace isn't really created during a --check run
           ignore_errors: "{{ ansible_check_mode }}"
 
-        # Older layouts deployed ESO through Argo CD. Drop that Application (it has no finalizer,
-        # so its resources stay) and let the Helm release below take them over.
-        - name: Remove the Argo CD-managed external-secrets Application
-          kubernetes.core.k8s:
-            api_version: argoproj.io/v1alpha1
-            kind: Application
-            name: external-secrets
-            namespace: argocd
-            state: absent
-          failed_when: false
-
         - name: Install External Secrets Operator
           kubernetes.core.helm:
             name: external-secrets
@@ -239,6 +232,55 @@
     - name: Argo CD
       tags: [argocd]
       block:
+        - name: argocd namespace
+          kubernetes.core.k8s:
+            api_version: v1
+            kind: Namespace
+            name: argocd
+            state: present
+
+        # Older installs had the chart create argocd-secret. Mark it keep so the upgrade below
+        # (createSecret: false) doesn't delete it; External Secrets takes it over instead.
+        - name: Look for a chart-created argocd-secret
+          kubernetes.core.k8s_info:
+            kind: Secret
+            name: argocd-secret
+            namespace: argocd
+          register: argocd_secret
+
+        - name: Keep the chart-created argocd-secret through the upgrade
+          kubernetes.core.k8s:
+            state: patched
+            kind: Secret
+            name: argocd-secret
+            namespace: argocd
+            definition:
+              metadata:
+                annotations:
+                  helm.sh/resource-policy: keep
+          when: >-
+            argocd_secret.resources | length > 0 and
+            (argocd_secret.resources[0].metadata.annotations | default({}))['meta.helm.sh/release-name'] is defined
+
+        - name: argocd-secret ExternalSecret (admin password, server key from 1Password)
+          kubernetes.core.k8s:
+            src: "{{ setup_dir }}/argocd/argocd-secret-externalsecret.yaml"
+            state: present
+          ignore_errors: "{{ ansible_check_mode }}"
+
+        - name: Wait for argocd-secret to sync from 1Password
+          kubernetes.core.k8s_info:
+            api_version: external-secrets.io/v1
+            kind: ExternalSecret
+            name: argocd-secret
+            namespace: argocd
+            wait: true
+            wait_condition:
+              type: Ready
+              status: "True"
+            wait_timeout: 300
+          when: not ansible_check_mode
+
         - name: Install Argo CD
           kubernetes.core.helm:
             name: argocd

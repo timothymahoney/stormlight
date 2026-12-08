@@ -6,6 +6,9 @@ configs:
   params:
     # TLS is terminated at Traefik
     server.insecure: true
+  # argocd-secret comes from 1Password via External Secrets (argocd-secret-externalsecret.yaml)
+  secret:
+    createSecret: false
 
 controller:
   resources:
