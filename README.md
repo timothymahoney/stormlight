@@ -79,7 +79,7 @@ Everything after k3s is either a one-time install from `setup/` or managed by Ar
 4. [`setup/external-secrets`](setup/external-secrets/README.md): the 1Password service account token secret, External Secrets Operator and the `onepassword` ClusterSecretStore.
 5. [`setup/cert-manager`](setup/cert-manager/README.md) (wildcard section): the Cloudflare DNS-01 issuer and the `*.mahoney.ltd` wildcard certificate.
 6. [`setup/cloudflare-ddns`](setup/cloudflare-ddns/README.md): keep Cloudflare pointed at the Fios IP.
-7. [`setup/argocd`](setup/argocd/README.md): Argo CD, plus `argocd-apps`, which creates the two app-of-apps Applications below.
+7. [`setup/argocd`](setup/argocd/README.md): Argo CD, plus `argocd-apps`, which creates the AppProjects and the `support` app-of-apps Application below.
 
 ### Networking
 
@@ -102,10 +102,9 @@ Internet → Cloudflare (*.mahoney.ltd, proxied) → Fios WAN IP → UDM Pro (44
 | `truthwatcher` StorageClass | this repo | n/a | n/a |
 | docker-registry | `charts/docker-registry` (vendored) | 2.1.0 | support-docker-registry |
 
-`deploy/applications` (project `applications`): currently empty. The prometheus and grafana
-Applications (project `applications`) now live in the
-[swing-trading](https://github.com/timothymahoney/swing-trading) repo's `argocd/` directory and
-are applied by hand with `kubectl apply -f argocd/`.
+Project `applications` has no app of apps. Its Applications (prometheus, grafana, swing) live in
+the [swing-trading](https://github.com/timothymahoney/swing-trading) repo's `argocd/` directory
+and are applied by hand with `kubectl apply -f argocd/`.
 
 Public endpoints (all `*.mahoney.ltd`, TLS from Let's Encrypt): `argocd`, `grafana`, `registry`.
 
@@ -122,6 +121,6 @@ Secrets live in a dedicated `stormlight` vault in **1Password**. [External Secre
 ```
 ansible/  node OS configuration (packages such as nfs-common)
 setup/    one-time, hand-applied bootstrap (k3s, traefik gateway, cert-manager, 1Password token, argocd, cloudflare-ddns)
-deploy/   Helm charts of Argo CD Applications (app of apps): support/ and applications/
+deploy/   Helm chart of Argo CD Applications (app of apps): support/
 charts/   vendored third-party charts (docker-registry)
 ```

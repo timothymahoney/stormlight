@@ -294,7 +294,7 @@
             wait: true
             wait_timeout: 10m
 
-        - name: Install argocd-apps (app of apps for deploy/support and deploy/applications)
+        - name: Install argocd-apps (AppProjects, and the app of apps for deploy/support)
           kubernetes.core.helm:
             name: argocd-apps
             chart_ref: argocd-apps

@@ -17,7 +17,7 @@ jobs:
 
       - name: Lint and render charts
         run: |
-          for chart in deploy/support deploy/applications; do
+          for chart in deploy/support; do
             helm lint "$chart"
             helm template "$chart" > /dev/null
           done

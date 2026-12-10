@@ -1,5 +1,7 @@
 # Values for the argocd-apps Helm chart (https://github.com/argoproj/argo-helm, chart 2.x)
-# Bootstraps the two "app of apps" Applications that point at deploy/support and deploy/applications.
+# Bootstraps the "support" app of apps (deploy/support) and the AppProjects.
+# The "applications" project has no parent app: its Applications (prometheus, grafana, swing)
+# live in the swing-trading repo's argocd/ directory and are applied with kubectl.
 projects:
   support:
     namespace: argocd
@@ -67,17 +69,3 @@ applications:
         backoff:
           duration: 30s
           maxDuration: 5m
-  applications:
-    namespace: argocd
-    project: applications
-    source:
-      repoURL: 'https://github.com/timothymahoney/stormlight.git'
-      targetRevision: main
-      path: deploy/applications
-    destination:
-      server: https://kubernetes.default.svc
-      namespace: argocd
-    syncPolicy:
-      automated:
-        prune: true
-        selfHeal: true
