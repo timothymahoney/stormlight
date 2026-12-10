@@ -148,6 +148,58 @@
           # The namespace isn't really created during a --check run
           ignore_errors: "{{ ansible_check_mode }}"
 
+        # kubernetes.core.helm ignores take_ownership on a first install, so leftovers from an earlier
+        # install (e.g. the old Argo CD-managed one: webhooks, CRDs, RBAC) would block Helm. Adopt
+        # them by stamping Helm's ownership metadata on every chart object that already exists.
+        - name: Check for an existing external-secrets release
+          kubernetes.core.helm_info:
+            name: external-secrets
+            release_namespace: external-secrets
+          register: eso_release
+
+        - name: Adopt leftover External Secrets objects
+          when: eso_release.status is not defined
+          block:
+            - name: Render the External Secrets chart
+              ansible.builtin.command: >-
+                helm template external-secrets external-secrets
+                --repo https://charts.external-secrets.io
+                --version {{ external_secrets_chart_version }}
+                --namespace external-secrets
+                --values {{ setup_dir }}/external-secrets/values.yaml
+              register: eso_rendered
+              changed_when: false
+              check_mode: false
+
+            - name: Find chart objects that already exist
+              kubernetes.core.k8s_info:
+                api_version: "{{ item.apiVersion }}"
+                kind: "{{ item.kind }}"
+                name: "{{ item.metadata.name }}"
+                namespace: "{{ item.metadata.namespace | default(omit) }}"
+              loop: "{{ eso_rendered.stdout | from_yaml_all | select | list }}"
+              loop_control:
+                label: "{{ item.kind }}/{{ item.metadata.name }}"
+              register: eso_existing
+
+            - name: Stamp Helm ownership on them
+              kubernetes.core.k8s:
+                state: patched
+                api_version: "{{ item.item.apiVersion }}"
+                kind: "{{ item.item.kind }}"
+                name: "{{ item.item.metadata.name }}"
+                namespace: "{{ item.item.metadata.namespace | default(omit) }}"
+                definition:
+                  metadata:
+                    labels:
+                      app.kubernetes.io/managed-by: Helm
+                    annotations:
+                      meta.helm.sh/release-name: external-secrets
+                      meta.helm.sh/release-namespace: external-secrets
+              loop: "{{ eso_existing.results | selectattr('resources', 'defined') | selectattr('resources') | list }}"
+              loop_control:
+                label: "{{ item.item.kind }}/{{ item.item.metadata.name }}"
+
         - name: Install External Secrets Operator
           kubernetes.core.helm:
             name: external-secrets
