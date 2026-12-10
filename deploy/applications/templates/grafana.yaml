@@ -102,6 +102,13 @@ spec:
     automated: # automated sync by default retries failed attempts 5 times with following delays between attempts ( 5s, 10s, 20s, 40s, 80s ); retry controlled using `retry` field.
       prune: true # Specifies if resources should be pruned during auto-syncing ( false by default ).
       selfHeal: true # Specifies if partial app sync should be executed when resources are changed only in target Kubernetes cluster and no git change detected ( false by default ).
-    syncOptions:     # Sync options which modifies sync behavior
+    # Keep retrying failed syncs: the chart version is pinned, so a sync that fails (e.g. before the
+    # ExternalSecret CRD exists) is never retried by automated sync on its own
+    retry:
+      limit: -1
+      backoff:
+        duration: 30s
+        maxDuration: 5m
+    syncOptions:    # Sync options which modifies sync behavior
     # - Validate=false # disables resource validation (equivalent to 'kubectl apply --validate=false') ( true by default ).
     - CreateNamespace=true # Namespace Auto-Creation ensures that namespace specified as the application destination exists in the destination cluster.
