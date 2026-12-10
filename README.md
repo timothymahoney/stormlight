@@ -102,12 +102,10 @@ Internet → Cloudflare (*.mahoney.ltd, proxied) → Fios WAN IP → UDM Pro (44
 | `truthwatcher` StorageClass | this repo | n/a | n/a |
 | docker-registry | `charts/docker-registry` (vendored) | 2.1.0 | support-docker-registry |
 
-`deploy/applications` (project `applications`):
-
-| App | Source | Version | Namespace |
-|---|---|---|---|
-| prometheus | Helm repo `prometheus-community` | 31.0.2 | prometheus |
-| grafana | Helm repo `grafana-community` | 14.7.1 | grafana |
+`deploy/applications` (project `applications`): currently empty. The prometheus and grafana
+Applications (project `applications`) now live in the
+[swing-trading](https://github.com/timothymahoney/swing-trading) repo's `argocd/` directory and
+are applied by hand with `kubectl apply -f argocd/`.
 
 Public endpoints (all `*.mahoney.ltd`, TLS from Let's Encrypt): `argocd`, `grafana`, `registry`.
 
